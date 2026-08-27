@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reflex Delivery System</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1100px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .section {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+
+        input, textarea, select, button {
+            display: block;
+            width: 100%;
+            max-width: 500px;
+            margin: 8px 0 15px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        button {
+            cursor: pointer;
+            width: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #f5f5f5;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Reflex</h1>
+    <p class="subtitle">
+        Delivery management system for small retailers
+    </p>
+
+    <div class="section">
+        <h2>Create Delivery</h2>
+
+        <input id="customer_name" placeholder="Customer name">
+
+        <input id="customer_phone" placeholder="Customer phone">
+
+        <input id="address" placeholder="Delivery address">
+
+        <input id="item_description" placeholder="Item description">
+
+        <button onclick="createDelivery()">
+            Create Delivery
+        </button>
+    </div>
+
+
+    <div class="section">
+        <h2>Delivery Requests</h2>
+
+        <button onclick="loadDeliveries()">
+            Refresh Deliveries
+        </button>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Customer</th>
+                    <th>Address</th>
+                    <th>Item</th>
+                    <th>Status</th>
+                    <th>Rider</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody id="deliveryTable">
+            </tbody>
+        </table>
+    </div>
+
+
+<script>
+
+async function createDelivery() {
+
+    const delivery = {
+        customer_name: document.getElementById("customer_name").value,
+        customer_phone: document.getElementById("customer_phone").value,
+        address: document.getElementById("address").value,
+        item_description: document.getElementById("item_description").value
+    };
+
+    const response = await fetch("/deliveries", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(delivery)
+    });
+
+    const result = await response.json();
+
+    alert(result.message);
+
+    loadDeliveries();
+}
+
+
+async function loadDeliveries() {
+
+    const response = await fetch("/deliveries");
+
+    const deliveries = await response.json();
+
+    const table = document.getElementById("deliveryTable");
+
+    table.innerHTML = "";
+
+    deliveries.forEach(delivery => {
+
+        const row = document.createElement("tr");
+
+        let action = "";
+
+        if (delivery.status === "REQUESTED") {
+
+            action = `
+                <button onclick="assignRider(${delivery.id})">
+                    Assign Rider
+                </button>
+            `;
+
+        } else if (delivery.status === "ASSIGNED") {
+
+            action = `
+                <button onclick="updateStatus(${delivery.id}, 'PICKED_UP')">
+                    Mark Picked Up
+                </button>
+            `;
+
+        } else if (delivery.status === "PICKED_UP") {
+
+            action = `
+                <button onclick="updateStatus(${delivery.id}, 'DELIVERED')">
+                    Mark Delivered
+                </button>
+            `;
+
+        } else {
+
+            action = "Complete";
+
+        }
+
+        row.innerHTML = `
+            <td>${delivery.id}</td>
+            <td>${delivery.customer_name}</td>
+            <td>${delivery.address}</td>
+            <td>${delivery.item_description}</td>
+            <td>${delivery.status}</td>
+            <td>${delivery.rider_id || "Not assigned"}</td>
+            <td>${action}</td>
+        `;
+
+        table.appendChild(row);
+    });
+}
+
+async function assignRider(deliveryId) {
+
+    const riderId = prompt("Enter rider ID:");
+
+    if (!riderId) {
+        return;
+    }
+
+    const response = await fetch(
+        `/deliveries/${deliveryId}/assign`,
+        {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                rider_id: Number(riderId)
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    alert(result.message || result.error);
+
+    loadDeliveries();
+}
+
+async function updateStatus(deliveryId, status) {
+
+    const response = await fetch(
+        `/deliveries/${deliveryId}/status`,
+        {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                status: status
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    alert(result.message || result.error);
+
+    loadDeliveries();
+}
+
+loadDeliveries();
+
+</script>
+
+</body>
+</html>
